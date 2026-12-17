@@ -48,25 +48,25 @@
       </div>
       <div class="form-group hidden" id="customNameGroup">
         <label class="form-label">項目名（自由入力）＊</label>
-        <input type="text" class="form-input" id="fName" placeholder="例：ワイパーゴム交換">
+        <input type="text" class="form-input" id="fName" placeholder="例：ワイパーゴム交換" oninput="updateDateOnly()">
       </div>
 
       <div class="form-row">
         <div class="form-group">
-          <label class="form-label">前回実施日（任意）</label>
+          <label class="form-label" id="lblLastDate">前回実施日（任意）</label>
           <div style="display:flex;gap:6px">
             <select class="form-select" id="fLastDateY" style="flex:1.2;min-width:0"></select>
             <select class="form-select" id="fLastDateM" style="flex:1;min-width:0"></select>
             <select class="form-select" id="fLastDateD" style="flex:1;min-width:0"></select>
           </div>
         </div>
-        <div class="form-group">
+        <div class="form-group" id="grpLastKm">
           <label class="form-label">前回の走行距離(km)</label>
           <input type="number" class="form-input" id="fLastKm" min="0" placeholder="例：30000">
         </div>
       </div>
 
-      <div class="form-row">
+      <div class="form-row" id="grpNext">
         <div class="form-group">
           <label class="form-label">次回予定日</label>
           <div style="display:flex;gap:6px">
@@ -80,7 +80,7 @@
           <input type="number" class="form-input" id="fNextKm" min="0" placeholder="例：35000">
         </div>
       </div>
-      <div style="font-size:12px;color:var(--text-sub, #888);margin:-8px 0 12px">
+      <div id="grpNextNote" style="font-size:12px;color:var(--text-sub, #888);margin:-8px 0 12px">
         次回予定日・次回予定の走行距離は、どちらか一方または両方を入力してください
       </div>
 
@@ -173,6 +173,14 @@
       });
     }
 
+    // 駐禁など、日付だけ記録する項目（走行距離・次回予定なし）
+    const isDateOnly = name => /駐禁|駐車違反/.test(name || '');
+    function updateDateOnly() {
+      const on = isDateOnly(document.getElementById('fName').value);
+      ['grpLastKm', 'grpNext', 'grpNextNote'].forEach(id => document.getElementById(id).classList.toggle('hidden', on));
+      document.getElementById('lblLastDate').textContent = on ? '日付 ＊' : '前回実施日（任意）';
+    }
+
     function applyPreset() {
       const idx = document.getElementById('fPreset').value;
       const customGroup = document.getElementById('customNameGroup');
@@ -185,6 +193,7 @@
         customGroup.classList.add('hidden');
         document.getElementById('fName').value = PRESETS[idx];
       }
+      updateDateOnly();
     }
 
     function getMeta() {
@@ -398,6 +407,7 @@
           document.getElementById('fNotes').value     = item.notes || '';
           document.getElementById('customNameGroup').classList.remove('hidden');
         }
+        updateDateOnly();
       } else {
         document.getElementById('fPreset').value = preset != null ? preset : '';
         document.getElementById('fName').value = '';
@@ -427,7 +437,9 @@
       const lastKmVal = document.getElementById('fLastKm').value;
 
       if (!name) { alert('項目名を入力してください'); return; }
-      if (!nextDate && nextKmVal === '') {
+      const dateOnly = isDateOnly(name);
+      if (dateOnly && !lastDate) { alert('日付を入力してください'); return; }
+      if (!dateOnly && !nextDate && nextKmVal === '') {
         alert('次回予定日または次回予定の走行距離のどちらかを入力してください');
         return;
       }
@@ -435,9 +447,9 @@
       const data = {
         name,
         lastDate: lastDate || '',
-        lastKm: lastKmVal !== '' ? parseInt(lastKmVal) : null,
-        nextDate: nextDate || '',
-        nextKm: nextKmVal !== '' ? parseInt(nextKmVal) : null,
+        lastKm: !dateOnly && lastKmVal !== '' ? parseInt(lastKmVal) : null,
+        nextDate: dateOnly ? '' : nextDate || '',
+        nextKm: !dateOnly && nextKmVal !== '' ? parseInt(nextKmVal) : null,
         notes: document.getElementById('fNotes').value.trim()
       };
 
@@ -521,8 +533,10 @@
               <span class="list-item-title">${esc(item.name)}</span>
               ${levelBadge(status.level)}
             </div>
-            <div style="font-size:13px;font-weight:600;margin-top:4px;color:${nextColor}">${nextInfo(item, status)}</div>
-            <div class="list-item-sub" style="margin-top:2px">${lastInfo(item)}</div>
+            ${isDateOnly(item.name)
+              ? `<div style="font-size:13px;font-weight:600;margin-top:4px">${item.lastDate ? fmtDate(item.lastDate) : '日付なし'}</div>`
+              : `<div style="font-size:13px;font-weight:600;margin-top:4px;color:${nextColor}">${nextInfo(item, status)}</div>
+            <div class="list-item-sub" style="margin-top:2px">${lastInfo(item)}</div>`}
             ${item.notes ? `<div class="list-item-sub" style="color:var(--text-muted)">${esc(item.notes)}</div>` : ''}
             ${PRESSURE_ITEM.match(item.name) ? `<button class="btn btn-sm btn-ghost" style="margin-top:8px" onclick="markPressureChecked('${item.id}')">✅ 今日点検した</button>` : ''}
           </div>
